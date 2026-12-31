@@ -129,7 +129,7 @@ class OwnerAuth:
 
     def login(self, password: str) -> str:
         """Verify the owner password and return a one-time bearer session token."""
-        if not isinstance(password, str):
+        if not isinstance(password, str) or len(password) > 1024:
             raise InvalidCredentials("invalid owner credentials")
         now = self._clock()
         with self._connect() as conn:
