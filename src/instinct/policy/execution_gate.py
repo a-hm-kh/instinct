@@ -213,6 +213,13 @@ class ExecutionGate:
                 (actor, action, approval_id, digest, outcome, _iso(_now())),
             )
 
+    def record_denial(self, actor: str, action: str, outcome: str,
+                      approval_id: str | None = None) -> None:
+        """Record a denial from a trusted policy boundary without payload data."""
+        if not actor or not action or not outcome.startswith("denied_"):
+            raise ValueError("actor, action, and a denied_* outcome are required")
+        self._audit(actor, action, approval_id, "0" * 64, outcome)
+
     def audit_events(self) -> list[dict[str, Any]]:
         with self._connect() as conn:
             conn.row_factory = sqlite3.Row
