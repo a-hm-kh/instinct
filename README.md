@@ -53,3 +53,15 @@ The runtime is still an early foundation: no autonomous agent, model integration
 ## Venture registry slice
 
 A persistent venture registry now records ventures, guarded lifecycle transitions, closure reasons, and supporting evidence. The system does not automatically declare a venture profitable: the stable-profitable stage is currently a controlled lifecycle state, not an automated financial verdict.
+
+
+## Governance and memory slice
+
+The next foundation layer adds:
+
+- Persistent memory records with category, source, confidence, search, and archive/supersede states.
+- Owner approval request storage for actions that require explicit consent.
+- An audit event writer and reader for system-level actions.
+- Tests covering validation, memory lifecycle, approval decisions, and audit records.
+
+Important boundary: these are storage primitives. They do not yet intercept or authorize real external actions. The future policy enforcement layer must require an approved request before any gated action can execute.
