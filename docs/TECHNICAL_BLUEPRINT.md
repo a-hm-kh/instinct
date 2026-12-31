@@ -179,3 +179,17 @@ The approval repository is not an authorization boundary by itself. The next imp
 
 ### Required tests before merging enforcement code
 The complete test suite must cover approved execution, pending/rejected/expired denial, wrong-action denial, payload-tampering denial, replay/second-use denial, unauthorized approver denial, default-deny behavior, concurrent consumption, and audit records for both allowed and denied attempts. No tests may be skipped. Enforcement code must not be described as validated until the entire suite has run successfully.
+
+
+## 15. Initial local owner-authentication core
+
+The first owner-authentication service is implemented in `src/instinct/auth/owner_auth.py`:
+
+- One-time owner bootstrap with a minimum 12-character password.
+- scrypt password hashing; plaintext passwords are never stored.
+- Random bearer session tokens with only SHA-256 hashes persisted.
+- Configurable session TTL (12 hours by default), single-session revocation, and revoke-all.
+- Persistent failed-login tracking and temporary lockout.
+- Trusted owner principal resolution from a valid, unexpired, non-revoked session.
+
+This is a core service, not a finished login interface. It is not yet connected to the policy/adapter runtime and does not provide browser CSRF protection, secure-cookie handling, recovery, or HTTP middleware. The adapter registry still accepts actor strings from its caller. Do not enable real integrations or external side effects until authenticated principal propagation and owner-only approval decisions are enforced end-to-end and tested.

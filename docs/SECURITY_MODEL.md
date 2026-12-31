@@ -80,16 +80,18 @@ Important limitation: a local SQLite transaction cannot make a remote side effec
 
 ## 5. Owner authentication
 
-A string such as `decided_by="owner"` is audit metadata, not proof of identity. Before real approvals are enabled, implement a local owner authentication mechanism with:
+A string such as `decided_by="owner"` is audit metadata, not proof of identity. The initial local owner-authentication core is implemented in `src/instinct/auth/owner_auth.py`:
 
-- Password hashing using a maintained password-hashing algorithm.
-- No plaintext password storage or logging.
-- Session expiry and revocation.
-- CSRF protection for browser-based approval actions.
-- Rate limiting or lockout protections for repeated failed attempts.
-- A clear recovery process that does not let the agent reset the owner's credentials.
+- One-time owner bootstrap, protected by a SQLite write transaction.
+- Password hashing with Python's scrypt implementation; only a random salt and derived hash are stored.
+- High-entropy bearer session tokens; only SHA-256 token hashes are stored.
+- Configurable session expiry, single-session revocation, and revoke-all support.
+- Persistent failed-login counters and temporary lockout.
+- Authentication returns the trusted principal identifier `owner`; malformed, expired, and revoked tokens fail closed.
 
-The agent cannot approve, impersonate, or reset the owner identity. Until this exists, approval decisions are test-only and all external side effects remain disabled.
+This is not yet a complete owner-facing security system. There is no recovery flow, browser UI, secure-cookie integration, CSRF middleware, or rate-limiting at an HTTP boundary. The owner-authentication service is not yet wired into `ExecutionGate` or `AdapterRegistry`; the registry still accepts caller-supplied actor strings. No real external side effects may be enabled until trusted session-to-principal wiring, owner-only approval decisions, complete adapter call-site migration, and end-to-end security tests are implemented.
+
+The agent cannot approve, impersonate, or reset the owner identity. Local filesystem/database access remains a trust boundary: an attacker with write access to the application data can tamper with local state.
 
 ## 6. Audit requirements
 
