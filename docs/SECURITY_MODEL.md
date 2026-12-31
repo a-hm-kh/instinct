@@ -155,3 +155,23 @@ Tests must use fake adapters and temporary databases. No test may contact real c
 - Gate E: owner explicitly enables one integration and reviews its exact scopes.
 
 Until Gate E, real external side effects remain disabled. A successful unit test suite alone does not establish that the overall system is secure.
+
+
+## Principal-enforced execution prototype
+
+A new principal-enforced boundary has been added in
+`src/instinct/policy/principal_execution.py`, with a matching registry in
+`src/instinct/adapters/principal_registry.py`. These APIs accept trusted
+`Principal` instances rather than actor-name strings. Agent capabilities are
+taken from the configured `AgentIdentityRegistry`; owner approval requires a
+live owner principal revalidated by `OwnerAuth`. Agent revocation and owner
+session revocation are checked at the boundary, and approvals remain bound to
+the requesting agent, action, adapter, and exact payload digest.
+
+This is an incremental security implementation, not yet a complete migration:
+the older `ExecutionGate` and `AdapterRegistry` APIs still exist and retain
+their caller-supplied actor-string interface. Production adapter call sites
+have not been migrated, and no external side effects are enabled by this
+change. The legacy path must be removed or made unusable before claiming that
+the caller-supplied actor path is closed. The new boundary also remains an
+in-process control, not a sandbox against arbitrary code in the same process.
