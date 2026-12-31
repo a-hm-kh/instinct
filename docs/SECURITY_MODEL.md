@@ -175,3 +175,22 @@ have not been migrated, and no external side effects are enabled by this
 change. The legacy path must be removed or made unusable before claiming that
 the caller-supplied actor path is closed. The new boundary also remains an
 in-process control, not a sandbox against arbitrary code in the same process.
+
+
+## Legacy actor-string API shutdown
+
+The legacy `ExecutionGate`, `AdapterRegistry`, and standalone
+`ApprovalStore` interfaces have now been made fail-closed. Their compatibility
+symbols remain importable where needed, but construction or authorization
+attempts raise `PermissionError`; they cannot execute handlers or approve
+requests. The package-level adapter exports now point to
+`PrincipalAdapterRegistry` and `PrincipalAdapterOperation`.
+
+The supported execution path is now the principal-enforced implementation:
+`PrincipalExecutionGate` plus `PrincipalAdapterRegistry`. This closes the
+specific legacy API bypass within the current Python package surface. It does
+not prove that arbitrary application code cannot call a handler directly, and
+it is not a process sandbox. No production external adapters are registered
+yet. Before any real integration is enabled, all future handlers must be
+registered only through the principal registry, remain private to trusted
+application code, and pass end-to-end tests with fake providers.
