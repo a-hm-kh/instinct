@@ -70,7 +70,7 @@ class AdapterRegistry:
             )
 
         if declaration.required_capability not in self._grants.get(actor, ()):
-            self._gate._audit(actor, f"{adapter}.{operation}", None, "0" * 64,
-                              "denied_capability")
+            self._gate.record_denial(actor, f"{adapter}.{operation}",
+                                     "denied_capability")
             raise PermissionError("read capability denied")
         return declaration.handler(payload)
