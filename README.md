@@ -25,3 +25,26 @@ This repository is at the initial specification stage. No runtime capability is 
 ## First milestone
 
 Establish the technical blueprint, Python project skeleton, configuration model, SQLite schema, task lifecycle, and a minimal test suite.
+
+
+## First implementation slice
+
+The initial local runtime foundation now includes:
+
+- Python package configuration (Python 3.11+).
+- Environment-backed local data directory configuration.
+- SQLite schema with task and audit-event tables.
+- Persistent task queue primitives with idempotent enqueue, guarded lifecycle transitions, attempt limits, and restart recovery.
+- Automated tests for deduplication, lifecycle rules, and recovery.
+
+### Local setup
+
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\\Scripts\\Activate.ps1
+python -m pip install -e ".[dev]"
+python -m pytest
+```
+
+The runtime is still an early foundation: no autonomous agent, model integration, opportunity research, external actions, or dashboard is implemented yet.
