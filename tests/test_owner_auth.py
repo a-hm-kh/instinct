@@ -102,3 +102,10 @@ def test_malformed_session_tokens_fail_closed(tmp_path):
     assert auth.authenticate("") is None
     assert auth.authenticate("x" * 300) is None
     assert auth.revoke("x" * 300) is False
+
+
+def test_oversized_login_input_fails_closed(tmp_path):
+    auth = OwnerAuth(tmp_path / "auth.sqlite3")
+    auth.bootstrap(PASSWORD)
+    with pytest.raises(InvalidCredentials):
+        auth.login("x" * 1025)
