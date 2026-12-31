@@ -29,31 +29,9 @@ def test_memory_unknown_status_rejected(tmp_path):
         store.set_status(item["id"], "deleted")
 
 
-def test_approval_is_pending_until_decided(tmp_path):
-    store = ApprovalStore(str(tmp_path / "shared.db"))
-    item = store.request("spend_money", "Purchase hosting", {"amount": 10}, "agent.finance")
-    assert item["status"] == "pending"
-    assert not store.is_approved(item["id"])
-    approved = store.decide(item["id"], "approved", "owner", "Approved for this test")
-    assert approved["status"] == "approved"
-    assert store.is_approved(item["id"])
-
-
-def test_approval_cannot_be_decided_twice(tmp_path):
-    store = ApprovalStore(str(tmp_path / "shared.db"))
-    item = store.request("contract", "Accept terms", {}, "agent")
-    store.decide(item["id"], "rejected", "owner")
-    with pytest.raises(ValueError):
-        store.decide(item["id"], "approved", "owner")
-
-
-def test_approval_unknown_and_invalid_decision(tmp_path):
-    store = ApprovalStore(str(tmp_path / "shared.db"))
-    with pytest.raises(KeyError):
-        store.decide("missing", "approved", "owner")
-    item = store.request("publish", "Publish page", {}, "agent")
-    with pytest.raises(ValueError):
-        store.decide(item["id"], "maybe", "owner")
+def test_legacy_approval_store_is_disabled():
+    with pytest.raises(PermissionError, match="disabled"):
+        ApprovalStore(":memory:")
 
 
 def test_audit_log_is_append_only_api(tmp_path):
