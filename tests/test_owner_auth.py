@@ -109,3 +109,27 @@ def test_oversized_login_input_fails_closed(tmp_path):
     auth.bootstrap(PASSWORD)
     with pytest.raises(InvalidCredentials):
         auth.login("x" * 1025)
+
+
+def test_authenticated_owner_principal_is_bound_to_session(tmp_path):
+    auth = OwnerAuth(tmp_path / "auth.sqlite3")
+    auth.bootstrap(PASSWORD)
+    token = auth.login(PASSWORD)
+    principal = auth.authenticate_principal(token)
+    assert principal is not None
+    assert principal.is_trusted()
+    assert principal.kind == "owner"
+    assert principal.session_id
+    assert "owner.approve" in principal.capabilities
+
+
+def test_owner_principal_is_invalid_after_session_revocation(tmp_path):
+    auth = OwnerAuth(tmp_path / "auth.sqlite3")
+    auth.bootstrap(PASSWORD)
+    token = auth.login(PASSWORD)
+    principal = auth.authenticate_principal(token)
+    assert principal is not None
+    assert auth.is_principal_active(principal)
+    assert auth.revoke(token)
+    assert auth.authenticate_principal(token) is None
+    assert not auth.is_principal_active(principal)
