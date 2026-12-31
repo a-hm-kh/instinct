@@ -205,6 +205,18 @@ class OwnerAuth:
             return None
         return _issue_owner_principal(token_hash)
 
+    def is_principal_active(self, principal: Principal) -> bool:
+        """Revalidate an owner principal against the current session database."""
+        if (not isinstance(principal, Principal) or not principal.is_trusted()
+                or principal.kind != "owner" or not principal.session_id):
+            return False
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT expires_at,revoked_at FROM owner_sessions WHERE token_hash=?",
+                (principal.session_id,),
+            ).fetchone()
+        return bool(row and row["revoked_at"] is None and row["expires_at"] > self._clock())
+
     def revoke(self, token: str) -> bool:
         """Revoke one session. The raw token is never stored."""
         if not isinstance(token, str) or not token or len(token) > 256:
