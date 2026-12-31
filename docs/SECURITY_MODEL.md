@@ -89,6 +89,15 @@ A string such as `decided_by="owner"` is audit metadata, not proof of identity. 
 - Persistent failed-login counters and temporary lockout.
 - Authentication returns the trusted principal identifier `owner`; malformed, expired, and revoked tokens fail closed.
 
+A trusted principal foundation has now been added in `src/instinct/auth/identity.py`:
+
+- Principal construction requires an internal issuer seal; ordinary model/tool arguments cannot create a valid principal through the public constructor.
+- Owner principals are issued only after a live session is checked and carry a session identifier derived from the stored token hash.
+- Agent principals are issued from a trusted, preconfigured grant map; callers cannot supply capabilities at issuance time.
+- Agent grants cannot contain owner approval/admin capabilities, and the registry supports revocation.
+
+This is an in-process application boundary, not a sandbox against arbitrary Python code running inside the same process. The execution gate and adapter registry have not yet been migrated to require these principal objects, so the new identity foundation does not yet close the caller-supplied actor-string path.
+
 This is not yet a complete owner-facing security system. There is no recovery flow, browser UI, secure-cookie integration, CSRF middleware, or rate-limiting at an HTTP boundary. The owner-authentication service is not yet wired into `ExecutionGate` or `AdapterRegistry`; the registry still accepts caller-supplied actor strings. No real external side effects may be enabled until trusted session-to-principal wiring, owner-only approval decisions, complete adapter call-site migration, and end-to-end security tests are implemented.
 
 The agent cannot approve, impersonate, or reset the owner identity. Local filesystem/database access remains a trust boundary: an attacker with write access to the application data can tamper with local state.
