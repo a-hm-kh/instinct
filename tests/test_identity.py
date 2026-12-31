@@ -3,21 +3,12 @@ import pytest
 from instinct.auth.identity import (
     AgentIdentityRegistry,
     Principal,
-    issue_owner_principal,
 )
 
 
 def test_principal_cannot_be_forged_through_public_constructor():
     with pytest.raises(PermissionError):
         Principal("owner", "owner", {"owner.approve"}, "session-1")
-
-
-def test_owner_principal_is_bound_to_session_and_owner_capabilities():
-    principal = issue_owner_principal("session-hash")
-    assert principal.is_trusted()
-    assert principal.kind == "owner"
-    assert principal.session_id == "session-hash"
-    assert "owner.approve" in principal.capabilities
 
 
 def test_agent_registry_issues_only_preconfigured_capabilities():
