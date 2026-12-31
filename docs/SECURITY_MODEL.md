@@ -194,3 +194,22 @@ it is not a process sandbox. No production external adapters are registered
 yet. Before any real integration is enabled, all future handlers must be
 registered only through the principal registry, remain private to trusted
 application code, and pass end-to-end tests with fake providers.
+
+
+## Trusted security runtime composition
+
+The supported security services are now assembled by
+`instinct.runtime.security.build_security_runtime`. Trusted application
+startup supplies the local database path and the fixed agent capability map.
+The composition root connects:
+
+- `OwnerAuth` for owner bootstrap, login, and session-bound principals.
+- `AgentIdentityRegistry` for configured agent principals and revocation.
+- `PrincipalExecutionGate` for exact-payload, one-time owner approvals.
+- `PrincipalAdapterRegistry` for capability-checked adapter invocation.
+
+The model must not choose the capability map, construct handlers, or alter
+startup configuration. The runtime exposes service objects to trusted Python
+application code; it is not a sandbox against malicious code in the same
+process. This composition layer does not register real external integrations
+or activate any external side effects. Tests use fake handlers only.
