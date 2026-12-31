@@ -1,0 +1,146 @@
+# Instinct — Technical Blueprint (v0.1)
+
+## 1. Product objective
+
+Build a local-first operating system that helps discover, evaluate, build, launch, and manage a portfolio of commercially viable ventures. The system must distinguish technical completion from verified market demand and actual profitability.
+
+The long-term target is five genuinely profitable and stable projects. This is a target, not a guaranteed outcome. Once five projects meet explicit stability criteria, opportunity discovery changes from continuous expansion to portfolio management.
+
+## 2. Runtime architecture
+
+### Central agent
+One shared model runtime. The agent receives a task, loads one skill profile, uses only the tools permitted for that task, and returns a structured result. Skills are roles/configurations, not separately running agents.
+
+### Core services
+- Orchestrator: schedules and advances tasks.
+- Skill registry: versioned role instructions, tool grants, and output contracts.
+- Memory service: durable facts, decisions, lessons, and references.
+- Project registry: ventures, stages, evidence, and decisions.
+- Audit service: append-only record of actions and approvals.
+- Policy engine: validates permissions and approval requirements.
+- Local UI: status, tasks, projects, approvals, logs, and configuration.
+
+### Optional modules
+Social/content production is disabled by default and must not load heavy models unless the owner explicitly enables it.
+
+## 3. Initial skill profiles
+
+1. Executive / prioritization
+2. Opportunity research
+3. Market analysis
+4. Business strategy
+5. Project management
+6. Software development
+7. Product design
+8. Quality assurance
+9. Growth and marketing
+10. Sales operations
+11. Customer support
+12. Finance
+13. Audit and risk
+14. Knowledge management
+
+These profiles share the central model runtime and are invoked sequentially or through bounded review steps.
+
+## 4. Task lifecycle
+
+`queued → running → waiting_approval / blocked / completed / failed / cancelled`
+
+Requirements:
+- Persist every task and state transition.
+- Use idempotency keys to prevent duplicate execution.
+- Limit retries and record retry reasons.
+- Recover interrupted tasks safely after restart.
+- Never mark a task complete without its acceptance checks.
+- Record tool calls and outputs in the audit log.
+
+## 5. Venture lifecycle
+
+`discovered → researching → validated_for_experiment → building → testing → launch_validation → revenue_generating → stable_profitable`
+
+Alternative terminal state: `closed`.
+
+A venture can be paused or closed with documented evidence and a reason. A venture is not stable-profitable merely because it has revenue.
+
+## 6. Financial and approval boundaries
+
+The system may calculate, forecast, reconcile, and recommend. Owner approval is required before:
+- Spending money or starting a paid subscription.
+- Transferring, withdrawing, or committing funds.
+- Signing or accepting contracts or legally binding terms.
+- Publishing sensitive claims or launching actions with material legal or reputational risk.
+- Accessing or processing personal data beyond approved scope.
+
+Revenue, gross margin, operating costs, taxes/fees, reserves, and reinvestment must be tracked separately. Profit must not be inferred from revenue.
+
+## 7. Local-first and resource constraints
+
+- Target the existing laptop: Intel i5-1334U, 16 GB RAM, integrated graphics.
+- Start with one small local model and benchmark before adoption.
+- Do not load multiple models concurrently.
+- Use SQLite initially; keep storage interfaces replaceable.
+- Avoid image/video generation in the initial runtime.
+- Network access is required for many research, sales, hosting, and platform integrations; local-first does not mean internet-free.
+- The system cannot provide continuous hosted services while the laptop is powered off.
+
+## 8. Proposed repository layout
+
+```text
+instinct/
+  docs/
+    TECHNICAL_BLUEPRINT.md
+  src/
+    instinct/
+      core/
+      skills/
+      memory/
+      projects/
+      policy/
+      audit/
+      adapters/
+      ui/
+  tests/
+  data/                 # runtime data; gitignored
+  .env.example
+  .gitignore
+  pyproject.toml
+  README.md
+```
+
+## 9. Definition of stable and profitable
+
+A venture may be promoted only after a configurable observation period with evidence for:
+- Positive net operating profit after attributable costs and fees.
+- Repeatable demand, not a single exceptional sale.
+- Reliable delivery and acceptable support burden.
+- Cash-flow resilience and an appropriate reserve.
+- No unresolved critical legal, platform, security, or operational risks.
+- Independent audit review of the evidence.
+
+Thresholds and observation period must be configurable and approved by the owner before real ventures are assessed.
+
+## 10. Initial acceptance criteria
+
+- Application starts locally without paid services.
+- Database initializes from migrations/schema versioning.
+- Tasks survive process restart without silent loss.
+- Duplicate task submissions are rejected or safely deduplicated.
+- Unauthorized actions are blocked and logged.
+- Approval-gated actions cannot execute without recorded approval.
+- Skill profiles load from versioned local files.
+- Tests cover task transitions, recovery, permissions, and audit records.
+
+## 11. Build sequence
+
+1. Repository hygiene, Python package, configuration, and tests.
+2. SQLite schema and repositories.
+3. Task engine, idempotency, retries, and recovery.
+4. Policy and audit layers.
+5. Skill registry and central agent interface.
+6. Opportunity and venture workflow.
+7. Local control panel.
+8. Integrations, only when individually justified and approved.
+
+## 12. Explicit uncertainty
+
+Commercial success, customer acquisition, and the five-venture target cannot be guaranteed by software. External integrations may require accounts, credentials, permissions, and sometimes costs. Any such dependency must be disclosed before activation.
