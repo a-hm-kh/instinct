@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from instinct.auth.identity import Principal, issue_owner_principal
+from instinct.auth.identity import Principal, _issue_owner_principal
 
 _PASSWORD_N = 1 << 14
 _PASSWORD_R = 8
@@ -203,7 +203,7 @@ class OwnerAuth:
             ).fetchone()
         if row is None or row["revoked_at"] is not None or row["expires_at"] <= now:
             return None
-        return issue_owner_principal(token_hash)
+        return _issue_owner_principal(token_hash)
 
     def revoke(self, token: str) -> bool:
         """Revoke one session. The raw token is never stored."""
