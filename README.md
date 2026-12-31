@@ -20,7 +20,7 @@ Instinct is a locally managed autonomous venture operating system.
 
 ## Development status
 
-This repository is at the initial specification stage. No runtime capability is considered implemented until code and automated tests demonstrate it.
+The first runtime foundation and venture registry are implemented. Their local automated tests pass; broader agent capabilities remain unimplemented.
 
 ## First milestone
 
@@ -48,3 +48,8 @@ python -m pytest
 ```
 
 The runtime is still an early foundation: no autonomous agent, model integration, opportunity research, external actions, or dashboard is implemented yet.
+
+
+## Venture registry slice
+
+A persistent venture registry now records ventures, guarded lifecycle transitions, closure reasons, and supporting evidence. The system does not automatically declare a venture profitable: the stable-profitable stage is currently a controlled lifecycle state, not an automated financial verdict.
