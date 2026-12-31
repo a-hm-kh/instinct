@@ -144,3 +144,10 @@ Thresholds and observation period must be configurable and approved by the owner
 ## 12. Explicit uncertainty
 
 Commercial success, customer acquisition, and the five-venture target cannot be guaranteed by software. External integrations may require accounts, credentials, permissions, and sometimes costs. Any such dependency must be disclosed before activation.
+
+
+## 13. Memory, audit, and approval implementation boundary
+
+The current code includes persistent memory records with provenance and confidence, approval request storage, and a system audit event log. These are foundational repositories only. No external action executor is connected yet, so the presence of an approved record must not be treated as an enforced security boundary until the policy middleware is implemented and tested.
+
+Required next step: centralize action authorization in a policy service and make every tool adapter call it before execution. Tests must prove that pending and rejected requests cannot reach an adapter, and that approvals are bound to the exact action payload and expire or become invalid if that payload changes.
