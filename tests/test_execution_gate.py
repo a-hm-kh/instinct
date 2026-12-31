@@ -139,3 +139,21 @@ def test_audit_records_denial_and_success(tmp_path):
     outcomes = [event["outcome"] for event in gate.audit_events()]
     assert "denied_status" in outcomes
     assert "authorized" in outcomes
+
+
+def test_approval_cannot_be_used_by_a_different_actor(tmp_path):
+    gate = make_gate(tmp_path, grants={
+        "agent": {"publish"},
+        "other-agent": {"publish"},
+    })
+    payload = {"content": "private approval"}
+    request = gate.request("agent", "publish", "web", payload)
+    gate.decide(request["id"], "approved", OWNER_TOKEN)
+    called = []
+    with pytest.raises(PermissionError, match="different requesting actor"):
+        gate.authorize_and_execute(
+            "other-agent", "publish", "web", payload,
+            lambda: called.append(True), request["id"]
+        )
+    assert called == []
+    assert gate.get(request["id"])["status"] == "approved"

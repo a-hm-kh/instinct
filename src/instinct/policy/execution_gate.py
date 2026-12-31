@@ -173,7 +173,7 @@ class ExecutionGate:
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
-                "SELECT action_type,adapter,payload_digest,status,expires_at "
+                "SELECT action_type,adapter,payload_digest,status,expires_at,requested_by "
                 "FROM execution_approvals WHERE id=?", (approval_id,),
             ).fetchone()
             if row is None:
@@ -184,6 +184,10 @@ class ExecutionGate:
                 conn.rollback()
                 self._audit(actor, action_type, approval_id, digest, "denied_payload_mismatch")
                 raise PermissionError("approval does not match exact action payload")
+            if row[5] != actor:
+                conn.rollback()
+                self._audit(actor, action_type, approval_id, digest, "denied_requester_mismatch")
+                raise PermissionError("approval belongs to a different requesting actor")
             if row[3] != "approved":
                 conn.rollback()
                 self._audit(actor, action_type, approval_id, digest, "denied_status")
@@ -212,6 +216,13 @@ class ExecutionGate:
                 "VALUES(?,?,?,?,?,?)",
                 (actor, action, approval_id, digest, outcome, _iso(_now())),
             )
+
+    def record_denial(self, actor: str, action: str, outcome: str,
+                      approval_id: str | None = None) -> None:
+        """Record a denial from a trusted policy boundary without payload data."""
+        if not actor or not action or not outcome.startswith("denied_"):
+            raise ValueError("actor, action, and a denied_* outcome are required")
+        self._audit(actor, action, approval_id, "0" * 64, outcome)
 
     def audit_events(self) -> list[dict[str, Any]]:
         with self._connect() as conn:
