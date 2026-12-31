@@ -53,8 +53,8 @@ class Principal:
         return self._seal is _PRINCIPAL_SEAL
 
 
-def issue_owner_principal(session_id: str) -> Principal:
-    """Issue an owner principal after OwnerAuth has validated a live session."""
+def _issue_owner_principal(session_id: str) -> Principal:
+    """Internal issuer used after OwnerAuth validates a live session."""
     if not isinstance(session_id, str) or not session_id:
         raise ValueError("session_id is required")
     return Principal(
