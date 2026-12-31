@@ -56,3 +56,15 @@ def test_unknown_venture_raises_key_error(tmp_path):
     store = make_store(tmp_path)
     with pytest.raises(KeyError):
         store.add_evidence("missing", "source", "description")
+
+
+def test_venture_registry_shares_database_with_task_store(tmp_path):
+    from instinct.core.task_store import TaskStore
+
+    database = str(tmp_path / "shared.sqlite3")
+    tasks = TaskStore(database)
+    ventures = VentureStore(database)
+    task = tasks.enqueue("venture.research", {"venture": "x"}, "venture-x-research")
+    venture = ventures.create("Shared database venture")
+    assert tasks.get(task["id"])["status"] == "queued"
+    assert ventures.get(venture["id"])["stage"] == "discovered"
