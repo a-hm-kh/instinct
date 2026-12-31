@@ -129,5 +129,7 @@ def test_owner_principal_is_invalid_after_session_revocation(tmp_path):
     token = auth.login(PASSWORD)
     principal = auth.authenticate_principal(token)
     assert principal is not None
+    assert auth.is_principal_active(principal)
     assert auth.revoke(token)
     assert auth.authenticate_principal(token) is None
+    assert not auth.is_principal_active(principal)
