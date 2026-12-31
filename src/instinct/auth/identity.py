@@ -1,4 +1,4 @@
-"""Trusted runtime principals for the local Instinct process.
+""""Trusted runtime principals for the local Instinct process.
 
 Principal objects are issued by trusted runtime services, never from model
 arguments. This is an in-process boundary, not a sandbox against arbitrary
@@ -28,7 +28,7 @@ class Principal:
         capabilities: Iterable[str],
         session_id: str | None,
         *,
-        _seal: object,
+        _seal: object | None = None,
     ) -> None:
         if _seal is not _PRINCIPAL_SEAL:
             raise PermissionError("principals must be issued by a trusted identity service")
