@@ -86,3 +86,17 @@ def test_worker_stop_wakes_idle_loop_promptly(tmp_path):
     thread.join(timeout=1)
     assert not thread.is_alive()
     assert worker.started is False
+
+
+def test_worker_resets_lifecycle_state_when_runner_raises(tmp_path):
+    _, worker = setup(tmp_path)
+
+    class BrokenRunner:
+        def run_next(self):
+            raise RuntimeError("simulated worker failure")
+
+    worker._runner = BrokenRunner()
+    with pytest.raises(RuntimeError, match="simulated worker failure"):
+        worker.run_forever()
+
+    assert worker.started is False
