@@ -48,7 +48,7 @@ class TaskStore:
   data=json.dumps(result,ensure_ascii=False,sort_keys=True) if result is not None else None
   with connect(self.database_path) as c:
    c.execute("BEGIN IMMEDIATE")
-   n=c.execute("""UPDATE tasks SET status=?,result_json=COALESCE(?,result_json),error=?,updated_at=?,finished_at=?,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=? AND status='running' AND lease_owner=? AND lease_token=?""",(status,data,error,now,now,task_id,worker_id,lease_token)).rowcount
+   n=c.execute("""UPDATE tasks SET status=?,result_json=COALESCE(?,result_json),error=?,updated_at=?,finished_at=?,lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL WHERE id=? AND status='running' AND lease_owner=? AND lease_token=? AND lease_expires_at>?""",(status,data,error,now,now,task_id,worker_id,lease_token,now)).rowcount
    if n!=1: raise RuntimeError("task lease lost or fenced; stale worker cannot finalize task")
    c.execute("INSERT INTO audit_events(task_id,event_type,details_json,created_at) VALUES(?,?,?,?)",(task_id,"task."+status,json.dumps({"worker_id":worker_id,"lease_token":lease_token}),now))
    return dict(c.execute("SELECT * FROM tasks WHERE id=?",(task_id,)).fetchone())
