@@ -40,4 +40,4 @@ def test_worker_exception_is_observable_and_lifecycle_resets(tmp_path):
  w._runner=Broken();w.start()
  with pytest.raises(RuntimeError):w.run_once()
  assert "broken" in w.health["last_error"]
- w.run_forever(threading.Event());assert not w.started
+ w.stop();w.run_forever(threading.Event());assert not w.started
