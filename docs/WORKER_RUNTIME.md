@@ -18,9 +18,7 @@ requires systemd, Windows Task Scheduler, or another service manager.
 
 ## Failure semantics and limits
 A stale worker is fenced from writing a result after a newer claim advances
-the token. This cannot cancel a handler already executing. Heartbeats are
-renewed between task polls, not concurrently during a long-running handler.
-Therefore handlers must complete within the lease duration; a long handler may
-lose its lease and must not perform non-idempotent external effects without
-provider-side idempotency or owner reconciliation. SQLite on network filesystems
+the token. This cannot cancel a handler already executing. The runner renews active leases on a background heartbeat thread. If the
+heartbeat cannot renew a lease, the stale handler is fenced from finalizing
+local task state, but it may still be executing and cannot be forcibly undone. SQLite on network filesystems
 is not supported. Do not claim exactly-once remote delivery.
