@@ -27,3 +27,9 @@ def test_expired_task_fails_after_attempt_budget(tmp_path):
 def test_legacy_recovery(tmp_path):
  s=make_store(tmp_path);t=s.enqueue("task",{},"legacy",max_attempts=2);s.transition(t["id"],"running")
  assert s.recover_interrupted()==1 and s.get(t["id"])["status"]=="queued"
+
+def test_startup_recovery_does_not_steal_active_lease(tmp_path):
+ s=make_store(tmp_path);task=s.enqueue("task",{},"active");claim=s.claim_next("worker-a",30)
+ assert claim
+ assert s.recover_interrupted()==0
+ assert s.get(task["id"])["lease_owner"]=="worker-a"
