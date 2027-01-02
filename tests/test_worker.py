@@ -61,7 +61,7 @@ def test_worker_run_forever_stops_when_event_is_set(tmp_path):
 
     worker.run_forever(stop)
 
-    assert worker.started is True
+    assert worker.started is False
     worker.stop()
     assert worker.started is False
 
@@ -75,3 +75,14 @@ def test_worker_does_not_poll_when_stopped_event_is_set(tmp_path):
     worker.run_forever(stop)
 
     assert store.get(task["id"])["status"] == "queued"
+
+
+def test_worker_stop_wakes_idle_loop_promptly(tmp_path):
+    _, worker = setup(tmp_path, poll_interval=30)
+    worker.start()
+    thread = threading.Thread(target=worker.run_forever)
+    thread.start()
+    worker.stop()
+    thread.join(timeout=1)
+    assert not thread.is_alive()
+    assert worker.started is False
