@@ -1,6 +1,6 @@
 """Trusted lease-aware task dispatcher."""
 from __future__ import annotations
-import json
+import json, threading
 from dataclasses import dataclass
 from typing import Any
 from instinct.adapters.principal_registry import PrincipalAdapterRegistry
@@ -42,8 +42,19 @@ class TaskRunner:
   try: running=self._store.transition(task_id,"running")
   except ValueError: return self._store.get(task_id) or task
   return self._execute(running)
- def run_claimed(self,task,worker_id): return self._execute(task,worker_id)
+ def run_claimed(self,task,worker_id,lease_seconds=30.0):
+  stop=threading.Event()
+  def renew():
+   interval=max(0.05,lease_seconds/3)
+   while not stop.wait(interval):
+    if not self._store.heartbeat(task["id"],worker_id,task["lease_token"],lease_seconds):
+     return
+  heartbeat=threading.Thread(target=renew,daemon=True,name="instinct-task-heartbeat")
+  heartbeat.start()
+  try:return self._execute(task,worker_id)
+  finally:
+   stop.set();heartbeat.join(timeout=max(0.1,lease_seconds/3))
  def run_next(self,worker_id="worker-default",lease_seconds=30.0):
   self._store.recover_expired_leases()
   task=self._store.claim_next(worker_id,lease_seconds)
-  return None if task is None else self.run_claimed(task,worker_id)
+  return None if task is None else self.run_claimed(task,worker_id,lease_seconds)
