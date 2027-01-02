@@ -38,12 +38,12 @@ def test_runner_dispatches_read_only_task_and_persists_result(tmp_path):
     assert called == [{"sector": "retail"}]
 
 
-def test_runner_requires_registered_route_before_claiming(tmp_path):
+def test_runner_marks_unregistered_route_failed_instead_of_blocking_queue(tmp_path):
     _, store, runner = setup(tmp_path)
     task = store.enqueue("unknown", {}, "unknown-001")
-    with pytest.raises(PermissionError):
-        runner.run_task(task["id"])
-    assert store.get(task["id"])["status"] == "queued"
+    result = runner.run_task(task["id"])
+    assert result["status"] == "failed"
+    assert "no trusted execution route" in result["error"]
 
 
 def test_runner_rejects_revoked_agent_without_calling_handler(tmp_path):

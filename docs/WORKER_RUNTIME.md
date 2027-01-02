@@ -29,3 +29,17 @@ existing durable `TaskRunner`.
 - The worker is an in-process Python component. A production service manager,
   authenticated local control API, process-level isolation, and multi-process
   coordination remain future work.
+
+
+## Shutdown and queue safety hardening
+
+- `stop()` sets an internal event used by the idle wait, so a stop request
+  wakes the worker promptly instead of waiting for the full polling interval.
+- The lifecycle state is read and written under a lock.
+- A queued task with no trusted route is marked failed with an auditable error;
+  it no longer remains at the head of the queue and blocks every later task.
+- The worker remains single-process per SQLite database. This release does not
+  implement cross-process leases, heartbeats, or stale-worker fencing.
+- Recovery of interrupted running tasks is not proof that a remote side effect
+  did not happen. Gated side effects require owner reconciliation and a fresh
+  approval because the previous approval was consumed before invocation.

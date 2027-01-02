@@ -29,7 +29,7 @@ class TaskRoute:
 
 
 class TaskRunner:
-    """Execute one queued task through a pre-registered principal adapter."""
+    """Execute queued tasks through pre-registered principal adapters."""
 
     def __init__(
         self,
@@ -55,12 +55,14 @@ class TaskRunner:
             return task
         route = self._routes.get(task["task_type"])
         if route is None:
-            raise PermissionError("task type has no trusted execution route")
+            return self._store.transition(
+                task_id, "failed",
+                error="PermissionError: task type has no trusted execution route",
+            )
 
         try:
             running = self._store.transition(task_id, "running")
         except ValueError:
-            # Another worker may have claimed it after our initial read.
             return self._store.get(task_id) or task
 
         try:
@@ -80,9 +82,9 @@ class TaskRunner:
                 raise ValueError("task handlers must return a JSON object")
             return self._store.transition(task_id, "succeeded", result=result)
         except Exception as exc:
-            # Never auto-retry here. A consumed approval prevents a side-effect
-            # task from replaying after an uncertain crash; owner reconciliation
-            # and a fresh approval are required before a new attempt.
+            # No automatic retry: a remote side effect may have succeeded even
+            # when its response was lost. Reconciliation and fresh approval are
+            # required before any later attempt.
             return self._store.transition(
                 task_id, "failed",
                 error=f"{type(exc).__name__}: {str(exc)[:1000]}",

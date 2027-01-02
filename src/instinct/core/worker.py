@@ -1,7 +1,6 @@
 """Bounded polling worker for the local durable task queue.
 
-Run one worker process per database. Task claims are still serialized by
-TaskStore's SQLite transaction; this loop deliberately does not spawn threads.
+Run one worker process per database. This loop does not spawn worker threads.
 """
 from __future__ import annotations
 
@@ -29,18 +28,15 @@ class WorkerLoop:
         self._poll_interval_seconds = poll_interval_seconds
         self._started = False
         self._stop_requested = threading.Event()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
 
     @property
     def started(self) -> bool:
-        return self._started
+        with self._lock:
+            return self._started
 
     def start(self, *, recover_interrupted: bool = True) -> int:
-        """Start the worker lifecycle and optionally recover stale running tasks.
-
-        This recovery operation assumes this is the only worker process using
-        the database. Multi-process lease coordination is not implemented.
-        """
+        """Start once and optionally recover stale running tasks."""
         with self._lock:
             if self._started:
                 return 0
@@ -50,21 +46,26 @@ class WorkerLoop:
             return recovered
 
     def run_once(self) -> dict[str, Any] | None:
-        if not self._started:
-            raise RuntimeError("worker must be started before polling")
+        with self._lock:
+            if not self._started:
+                raise RuntimeError("worker must be started before polling")
         return self._runner.run_next()
 
-    def run_forever(self, stop_event: threading.Event) -> None:
-        """Poll until stop_event is set; idle waits are interruptible."""
-        if not self._started:
+    def run_forever(self, stop_event: threading.Event | None = None) -> None:
+        """Poll until either stop signal is set; always release lifecycle state."""
+        if not self.started:
             self.start()
-        while not stop_event.is_set() and not self._stop_requested.is_set():
-            task = self.run_once()
-            if task is None:
-                stop_event.wait(self._poll_interval_seconds)
+        try:
+            while not self._stop_requested.is_set():
+                if stop_event is not None and stop_event.is_set():
+                    break
+                task = self.run_once()
+                if task is None:
+                    self._stop_requested.wait(self._poll_interval_seconds)
+        finally:
+            with self._lock:
+                self._started = False
 
     def stop(self) -> None:
-        """Stop accepting new work; an in-flight handler is not forcibly killed."""
+        """Request graceful stop; never forcibly interrupts an active handler."""
         self._stop_requested.set()
-        with self._lock:
-            self._started = False

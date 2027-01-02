@@ -11,7 +11,7 @@ from instinct.storage.database import connect, initialize
 
 _STATUSES = {"queued", "running", "succeeded", "failed", "cancelled"}
 _TRANSITIONS = {
-    "queued": {"running", "cancelled"},
+    "queued": {"running", "failed", "cancelled"},
     "running": {"succeeded", "failed", "queued", "cancelled"},
     "succeeded": set(),
     "failed": {"queued"},
