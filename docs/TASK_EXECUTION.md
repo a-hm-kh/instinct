@@ -1,45 +1,27 @@
 # Trusted task execution
 
-Instinct's task runner dispatches durable queue records only through routes
-registered by trusted application startup code. A task payload contains data;
-it cannot choose its agent identity, adapter, operation, or handler.
+Routes are trusted startup configuration. Task payloads cannot select
+identities, adapters, operations, or handlers. Workers claim tasks through an
+atomic priority queue lease; completion is fenced by worker identity and a
+monotonically increasing lease token.
 
-## Execution rules
+## Scheduling and retries
+Tasks carry integer priority (higher first), then FIFO creation ordering.
+Idempotency keys deduplicate queue insertion. Attempts are bounded. Expired
+leases are reclaimed or failed after the configured attempt budget. A stale
+worker cannot finalize a task after a newer claim has advanced its token.
 
-- Every task type must have an explicit `TaskRoute`.
-- The route binds one configured agent identity to one registered adapter
-  operation. Revoked or unknown agents fail closed.
-- Read-only operations execute through the principal adapter registry.
-- Side-effecting operations require an owner approval bound to the exact
-  action, adapter, requester principal, and payload digest.
-- The approval is consumed before the handler runs. A consumed approval cannot
-  be replayed, including after a process interruption.
-- The runner does not retry automatically. Failed tasks remain visible and can
-  be explicitly requeued within their configured attempt limit.
-- Results and errors are persisted in the existing task record.
-
-## Crash and delivery semantics
-
+## Side-effect semantics
 SQLite and an external service cannot participate in one atomic transaction.
-If a remote service accepts a side effect and the process stops before the
-task is marked successful, the outcome is uncertain. Instinct must not claim
-exactly-once delivery.
+If a provider accepts an operation and the process stops before local success
+is persisted, the result is uncertain. Instinct does not claim exactly-once
+delivery. Side-effect approvals are consumed before invocation; after uncertain
+outcomes the owner must reconcile and authorize a fresh attempt. Provider-side
+idempotency keys should be used whenever supported.
 
-For gated side effects, the one-time approval is consumed before the handler
-call. After an interrupted execution, recovery may requeue the task, but the
-old approval cannot authorize another call. The owner must reconcile the
-remote outcome and issue a fresh approval before another attempt. This favors
-avoiding duplicate side effects over automatic availability.
-
-For read-only work, bounded retry is safe subject to the handler's own
-semantics. Provider-side idempotency keys should be added when a future
-integration supports them.
-
-## Current limitations
-
-This is an in-process orchestration boundary, not a sandbox against arbitrary
-code in the same Python process. Routes and adapter handlers are trusted code.
-There is not yet a background worker service, cross-process lease/heartbeat,
-web dashboard, real external connector, or automatic uncertain-outcome
-reconciliation. The owner approval path remains explicit and no external
-integration is enabled by this change.
+## Limitations
+The included supervisor restarts worker loops within the current Python
+process; OS-level crash recovery still requires a service manager. Heartbeats
+are renewed between task polls, not during a long-running handler. A handler
+can continue after lease expiry; fencing prevents stale database finalization
+but cannot reverse a remote effect already performed.
