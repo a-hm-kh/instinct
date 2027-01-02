@@ -28,6 +28,7 @@ class WorkerLoop:
         self._runner = runner
         self._poll_interval_seconds = poll_interval_seconds
         self._started = False
+        self._stop_requested = threading.Event()
         self._lock = threading.Lock()
 
     @property
@@ -44,6 +45,7 @@ class WorkerLoop:
             if self._started:
                 return 0
             recovered = self._store.recover_interrupted() if recover_interrupted else 0
+            self._stop_requested.clear()
             self._started = True
             return recovered
 
@@ -56,12 +58,13 @@ class WorkerLoop:
         """Poll until stop_event is set; idle waits are interruptible."""
         if not self._started:
             self.start()
-        while not stop_event.is_set():
+        while not stop_event.is_set() and not self._stop_requested.is_set():
             task = self.run_once()
             if task is None:
                 stop_event.wait(self._poll_interval_seconds)
 
     def stop(self) -> None:
         """Stop accepting new work; an in-flight handler is not forcibly killed."""
+        self._stop_requested.set()
         with self._lock:
             self._started = False
