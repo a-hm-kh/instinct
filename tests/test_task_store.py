@@ -1,4 +1,5 @@
 import threading
+import time
 import pytest
 from instinct.core.task_store import TaskStore
 
@@ -16,13 +17,16 @@ def test_atomic_claim_allows_only_one_worker(tmp_path):
  [t.start() for t in ts];barrier.wait();[t.join() for t in ts]
  assert sum(x is not None for x in out)==1
 def test_expired_lease_is_reclaimed_and_old_owner_fenced(tmp_path):
- s=make_store(tmp_path);t=s.enqueue("task",{},"lease");old=s.claim_next("old",0.001)
- assert old and s.recover_expired_leases()==1
+ s=make_store(tmp_path);t=s.enqueue("task",{},"lease");old=s.claim_next("old",0.01)
+ assert old
+ time.sleep(0.02)
+ assert s.recover_expired_leases()==1
  new=s.claim_next("new",30);assert new["lease_token"]>old["lease_token"]
  with pytest.raises(RuntimeError,match="lease lost"):s.finish_claim(t["id"],"old",old["lease_token"],result={"late":1})
  assert s.heartbeat(t["id"],"new",new["lease_token"],30)
 def test_expired_task_fails_after_attempt_budget(tmp_path):
- s=make_store(tmp_path);s.enqueue("task",{},"once",max_attempts=1);s.claim_next("w",0.001)
+ s=make_store(tmp_path);s.enqueue("task",{},"once",max_attempts=1);s.claim_next("w",0.01)
+ time.sleep(0.02)
  assert s.recover_expired_leases()==1 and s.list("failed")[0]["error"]=="Worker lease expired"
 def test_legacy_recovery(tmp_path):
  s=make_store(tmp_path);t=s.enqueue("task",{},"legacy",max_attempts=2);s.transition(t["id"],"running")
