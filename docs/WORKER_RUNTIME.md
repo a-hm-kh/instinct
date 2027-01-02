@@ -1,45 +1,42 @@
-# Continuous local worker
+# Continuous worker runtime — reliability v2
 
-`WorkerLoop` adds a small, single-process polling lifecycle around the
-existing durable `TaskRunner`.
+The worker consumes a prioritized SQLite queue using atomic leases and fencing
+tokens.
 
-## Lifecycle
+## Scheduling and claims
 
-- Call `start()` once. By default it recovers records left in `running`
-  after a previous process interruption.
-- Call `run_once()` to process at most one queued task.
-- Call `run_forever(stop_event)` to poll continuously. When the queue is
-  empty it waits for the configured interval; the wait is interruptible.
-- Call `stop()` to stop the lifecycle. It does not kill a handler already
-  executing; the caller should set the stop event and allow in-flight work to
-  finish before stopping the process.
+- Higher integer priority runs first; equal priorities are FIFO by creation time.
+- Claiming is serialized with SQLite write locking and increments a fencing token.
+- A claim has an expiry and heartbeat. Only its current owner and token may finalize it.
+- Expired leases are reclaimed; attempts are bounded and exhausted tasks fail.
+- Idempotency keys deduplicate queue insertion, not remote side effects.
 
-## Safety and limitations
+## Lease heartbeat
 
-- This version is designed for exactly one worker process per SQLite database.
-  Multi-process leases, heartbeats, and stale-worker fencing are not present.
-  Do not run multiple independent worker services against the same database.
-- Task status transitions are serialized by SQLite. This protects task claims
-  from ordinary concurrent transitions, but is not a distributed lease.
-- Recovery requeues interrupted tasks within their attempt budget. A side
-  effect whose remote outcome is uncertain still requires owner reconciliation
-  and a fresh approval; a consumed approval cannot be replayed.
-- The worker does not create external integrations, background OS services,
-  or autonomous spending/publishing permissions.
-- The worker is an in-process Python component. A production service manager,
-  authenticated local control API, process-level isolation, and multi-process
-  coordination remain future work.
+TaskRunner starts a dedicated background thread after a task is claimed. The
+thread renews the lease approximately every one-third of the configured lease
+duration, with a 50 ms minimum interval, for the duration of handler execution.
+It is stopped and joined when the handler returns. If renewal fails, the
+worker has lost authority to finalize the task. Database finalization checks
+the current lease owner, fencing token, and expiry.
 
+The heartbeat does not cancel a handler that is already running. A handler
+that continues after lease loss may still perform an external side effect,
+although its stale result cannot be committed as the task's current result.
 
-## Shutdown and queue safety hardening
+## Monitoring and restart
 
-- `stop()` sets an internal event used by the idle wait, so a stop request
-  wakes the worker promptly instead of waiting for the full polling interval.
-- The lifecycle state is read and written under a lock.
-- A queued task with no trusted route is marked failed with an auditable error;
-  it no longer remains at the head of the queue and blocks every later task.
-- The worker remains single-process per SQLite database. This release does not
-  implement cross-process leases, heartbeats, or stale-worker fencing.
-- Recovery of interrupted running tasks is not proof that a remote side effect
-  did not happen. Gated side effects require owner reconciliation and a fresh
-  approval because the previous approval was consumed before invocation.
+WorkerLoop exposes a health snapshot containing started state, worker ID,
+last poll heartbeat, last error, and completed count. WorkerSupervisor
+restarts a failed worker loop with a bounded restart count and delay. It is an
+in-process thread supervisor, not an OS process manager; machine or process
+crash recovery still requires systemd, Windows Task Scheduler, or another
+service manager.
+
+## Failure semantics and limits
+
+A stale worker is fenced from writing a result after a newer claim advances
+the token. This does not undo a remote effect already performed. Heartbeat
+renewal depends on the Python process and SQLite database remaining responsive.
+SQLite on network filesystems is not supported. Do not claim exactly-once
+remote delivery.
