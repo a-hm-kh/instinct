@@ -33,3 +33,15 @@ def test_startup_recovery_does_not_steal_active_lease(tmp_path):
  assert claim
  assert s.recover_interrupted()==0
  assert s.get(task["id"])["lease_owner"]=="worker-a"
+
+def test_lifecycle_and_audit_are_preserved(tmp_path):
+ s=make_store(tmp_path);t=s.enqueue("build",{"name":"demo"},"build")
+ running=s.transition(t["id"],"running");assert running["attempts"]==1
+ done=s.transition(t["id"],"succeeded",result={"ok":True})
+ assert done["status"]=="succeeded" and '"ok": true' in done["result_json"]
+ with pytest.raises(ValueError):s.transition(t["id"],"queued")
+def test_invalid_transition_and_attempt_limit(tmp_path):
+ s=make_store(tmp_path);t=s.enqueue("work",{},"attempt",max_attempts=1)
+ with pytest.raises(ValueError):s.transition(t["id"],"succeeded")
+ s.transition(t["id"],"running");s.transition(t["id"],"failed",error="failed")
+ with pytest.raises(ValueError):s.transition(t["id"],"running")
