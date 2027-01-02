@@ -52,17 +52,19 @@ class WorkerLoop:
         return self._runner.run_next()
 
     def run_forever(self, stop_event: threading.Event | None = None) -> None:
-        """Poll until either stop signal is set; stop() wakes idle waits."""
+        """Poll until either stop signal is set; always release lifecycle state."""
         if not self.started:
             self.start()
-        while not self._stop_requested.is_set():
-            if stop_event is not None and stop_event.is_set():
-                break
-            task = self.run_once()
-            if task is None:
-                self._stop_requested.wait(self._poll_interval_seconds)
-        with self._lock:
-            self._started = False
+        try:
+            while not self._stop_requested.is_set():
+                if stop_event is not None and stop_event.is_set():
+                    break
+                task = self.run_once()
+                if task is None:
+                    self._stop_requested.wait(self._poll_interval_seconds)
+        finally:
+            with self._lock:
+                self._started = False
 
     def stop(self) -> None:
         """Request graceful stop; never forcibly interrupts an active handler."""
