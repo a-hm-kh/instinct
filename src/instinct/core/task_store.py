@@ -70,7 +70,7 @@ class TaskStore:
   now=_stamp(_now())
   with connect(self.database_path) as c:
    c.execute("BEGIN IMMEDIATE")
-   q="SELECT id,attempts,max_attempts,lease_owner,lease_token FROM tasks WHERE status='running'"+(" AND lease_expires_at IS NOT NULL AND lease_expires_at<=?" if expired_only else "")
+   q="SELECT id,attempts,max_attempts,lease_owner,lease_token FROM tasks WHERE status='running'"+(" AND lease_expires_at IS NOT NULL AND lease_expires_at<=?" if expired_only else " AND lease_owner IS NULL")
    rows=c.execute(q,(now,) if expired_only else ()).fetchall()
    for r in rows:
     status="queued" if r["attempts"]<r["max_attempts"] else "failed"
